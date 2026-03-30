@@ -1,0 +1,11 @@
+.pytest_cache/
+__pycache__/
+*.pyc
+
+.DS_Store
+
+.venv/
+stat_arb_pairs.egg-info/
+
+data/
+outputs/

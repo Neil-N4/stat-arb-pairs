@@ -1,0 +1,32 @@
+{
+  "mode": "polygon",
+  "polygon": {
+    "start_date": "2025-06-02",
+    "end_date": "2025-08-22",
+    "request_spacing_seconds": 15.0,
+    "price_cache_csv": "../data/polygon_recent/polygon_prices.csv",
+    "constituents_csv": "../data/polygon/constituents_history.csv",
+    "benchmark_csv": "../data/polygon_recent/spy.csv",
+    "vix_csv": "../data/polygon_recent/vix.csv"
+  },
+  "screening": {
+    "lookback_days": 30,
+    "adf_significance": 0.1,
+    "min_half_life_days": 2.0,
+    "max_half_life_days": 20.0,
+    "max_pairs_per_sector": 150
+  },
+  "backtest": {
+    "formation_months": 2,
+    "trading_months": 1,
+    "z_entry": 1.75,
+    "z_exit": 0.5,
+    "z_stop": 3.0,
+    "cost_bps_per_side": 5.0,
+    "rolling_z_window": 15,
+    "kalman_q": 0.0005,
+    "kalman_r": 0.01,
+    "max_active_pairs": 5,
+    "regime_filter_enabled": false
+  }
+}

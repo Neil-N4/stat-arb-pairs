@@ -1,0 +1,29 @@
+{
+  "mode": "demo",
+  "seed": 7,
+  "demo": {
+    "tickers_per_sector": 8,
+    "num_days": 2520,
+    "start_date": "2014-01-02"
+  },
+  "screening": {
+    "lookback_days": 504,
+    "adf_significance": 0.05,
+    "min_half_life_days": 5.0,
+    "max_half_life_days": 30.0,
+    "max_pairs_per_sector": 300
+  },
+  "backtest": {
+    "formation_months": 12,
+    "trading_months": 3,
+    "z_entry": 2.0,
+    "z_exit": 0.5,
+    "z_stop": 3.5,
+    "cost_bps_per_side": 5.0,
+    "rolling_z_window": 60,
+    "kalman_q": 0.0001,
+    "kalman_r": 0.01,
+    "max_active_pairs": 12,
+    "regime_filter_enabled": true
+  }
+}

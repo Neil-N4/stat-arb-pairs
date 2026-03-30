@@ -1,0 +1,40 @@
+{
+  "mode": "public",
+  "public": {
+    "start_date": "2018-01-02",
+    "end_date": "2025-12-31",
+    "price_cache_csv": "../data/public_long/prices.csv",
+    "constituents_csv": "../data/public_long/constituents.csv",
+    "benchmark_csv": "../data/public_long/spy.csv",
+    "vix_csv": "../data/public_long/vix.csv"
+  },
+  "screening": {
+    "lookback_days": 252,
+    "adf_significance": 0.1,
+    "min_half_life_days": 3.0,
+    "max_half_life_days": 30.0,
+    "max_pairs_per_sector": 300,
+    "min_correlation": 0.5,
+    "min_zero_crossings": 5,
+    "require_positive_beta": true
+  },
+  "backtest": {
+    "formation_months": 12,
+    "trading_months": 3,
+    "z_entry": 1.75,
+    "z_exit": 0.5,
+    "z_stop": 3.0,
+    "cost_bps_per_side": 5.0,
+    "rolling_z_window": 30,
+    "kalman_q": 0.0005,
+    "kalman_r": 0.01,
+    "max_active_pairs": 12,
+    "max_active_sectors": 0,
+    "regime_filter_enabled": true,
+    "rank_pairs_by_training_performance": false,
+    "min_training_trades": 1,
+    "min_training_sharpe": -10.0,
+    "target_annual_vol": 0.12,
+    "max_leverage": 2.0
+  }
+}
