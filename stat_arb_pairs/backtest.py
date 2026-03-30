@@ -233,6 +233,7 @@ def precompute_walk_forward_windows(
 ) -> tuple[list[WindowPlan], dict[str, float]]:
     formation_months = int(backtest_cfg["formation_months"])
     trading_months = int(backtest_cfg["trading_months"])
+    step_months = int(backtest_cfg.get("step_months", trading_months))
     z_window = int(backtest_cfg["rolling_z_window"])
     max_active_pairs = int(backtest_cfg["max_active_pairs"])
     max_active_sectors = int(backtest_cfg.get("max_active_sectors", 0))
@@ -263,7 +264,7 @@ def precompute_walk_forward_windows(
         trading_prices = prices.loc[trading_start:trading_end]
         if len(formation_prices) < min_formation_days or len(trading_prices) < min_trading_days:
             diagnostics["windows_skipped_short"] += 1.0
-            start += trading_months
+            start += step_months
             continue
         diagnostics["windows_executed"] += 1.0
 
@@ -325,7 +326,7 @@ def precompute_walk_forward_windows(
                 winners=tuple(selected),
             )
         )
-        start += trading_months
+        start += step_months
     return plans, diagnostics
 
 
@@ -391,6 +392,7 @@ def evaluate_window_plans(
     z_window = int(backtest_cfg["rolling_z_window"])
     cost_per_side = float(backtest_cfg["cost_bps_per_side"]) / 10000.0
     regime_enabled = bool(backtest_cfg["regime_filter_enabled"])
+    max_holding_days = int(backtest_cfg.get("max_holding_days", 0))
 
     benchmark_returns = benchmark_prices.pct_change().fillna(0.0)
     daily_returns = pd.Series(0.0, index=prices.index, name="strategy_returns")
@@ -537,7 +539,13 @@ def evaluate_window_plans(
                     pair_returns.loc[date] += leg_return
                     running_trade_pnl += leg_return
 
-                    should_exit = abs(z) <= z_exit or abs(z) >= z_stop or idx == len(trading_prices.index) - 1
+                    holding_days = int((date - entry_date).days) if entry_date is not None else 0
+                    should_exit = (
+                        abs(z) <= z_exit
+                        or abs(z) >= z_stop
+                        or idx == len(trading_prices.index) - 1
+                        or (max_holding_days > 0 and holding_days >= max_holding_days)
+                    )
                     if should_exit and entry_date is not None:
                         pnl = running_trade_pnl - 2.0 * cost_per_side
                         pair_returns.loc[date] -= 2.0 * cost_per_side
@@ -550,7 +558,7 @@ def evaluate_window_plans(
                                 "pnl": pnl,
                                 "gross_return": running_trade_pnl,
                                 "net_return": pnl,
-                                "holding_days": int((date - entry_date).days),
+                                "holding_days": holding_days,
                             }
                         )
                         position = 0
