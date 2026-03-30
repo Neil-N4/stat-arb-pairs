@@ -39,3 +39,4 @@ def test_demo_backtest_runs_end_to_end() -> None:
     )
     assert len(artifacts.daily_returns) == len(dataset.prices)
     assert "sharpe" in artifacts.summary
+    assert "window_return" in artifacts.window_summaries.columns

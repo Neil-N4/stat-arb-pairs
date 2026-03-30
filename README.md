@@ -1,13 +1,14 @@
 # Statistical Arbitrage Pairs Trading Engine
 
-This project implements a research-grade pairs trading pipeline aligned to the methodology you described:
+This project implements a statistical arbitrage research and paper-trading pipeline:
 
 - point-in-time universe construction
 - sector-constrained pair screening with Engle-Granger and ADF tests
 - Ornstein-Uhlenbeck half-life filtering
 - dynamic hedge ratios with a NumPy Kalman filter
-- walk-forward backtests with transaction costs
+- walk-forward backtests with transaction costs, window-level diagnostics, and robustness reporting
 - a 2-state Gaussian HMM regime filter
+- a paper-trading signal path with portfolio and sector exposure controls
 
 The repo is designed to run in two modes:
 
@@ -34,6 +35,33 @@ source .venv/bin/activate
 pip install -e .
 stat-arb run-demo --config configs/demo.json
 ```
+
+## Research Workflow
+
+For a reproducible public-data research run:
+
+```bash
+stat-arb fetch-public --config configs/public_long.json
+stat-arb validate-data --config configs/public_long.json
+stat-arb backtest --config configs/public_long.json --output-dir outputs/public_long_backtest
+stat-arb robustness-report --config configs/public_long.json --output-dir outputs/public_long_robustness
+stat-arb optimize --config configs/public_long.json --output-dir outputs/optimization
+```
+
+The backtest command writes:
+
+- `daily_returns.csv`
+- `trades.csv`
+- `screening_windows.csv`
+- `window_summaries.csv`
+- `summary.json`
+
+The robustness report writes:
+
+- `window_summaries.csv`
+- `split_summary.csv`
+- `cost_sensitivity.csv`
+- `robustness_report.json`
 
 ## Polygon Workflow
 
@@ -84,11 +112,53 @@ stat-arb backtest --config configs/public_long.json
 
 This mode uses the current S&P 500 universe and public Yahoo Finance history. It is useful for building a stronger working research project, but it is not point-in-time constituent clean.
 
+## Recent High-Sharpe Workflow
+
+The recent-regime configuration is intentionally separated so it is not confused with the broader research mode:
+
+```bash
+stat-arb backtest --config configs/public_recent_high_sharpe.json --output-dir outputs/public_recent_high_sharpe_backtest
+stat-arb robustness-report --config configs/public_recent_high_sharpe.json --output-dir outputs/public_recent_high_sharpe_robustness
+stat-arb paper-signals --config configs/public_recent_high_sharpe.json --output-dir outputs/public_recent_high_sharpe_paper
+```
+
+This mode can produce stronger recent results, but the sample can be much thinner. Treat it as a recent-regime study, not a broad-cycle claim.
+
+## Paper Trading
+
+Generate current paper-trading candidates from the latest available date:
+
+```bash
+stat-arb paper-signals --config configs/public_recent_high_sharpe.json --output-dir outputs/paper
+```
+
+This writes:
+
+- `signals.csv`
+- `paper_state.json`
+
+The paper signal path applies:
+
+- non-overlapping pair selection
+- quality or equal weighting
+- max active pairs
+- max sector exposure
+- current z-score / stop filters
+
 ## Methodology Notes
 
 - Point-in-time membership is handled by filtering the universe by date before pair generation.
-- ADF is implemented with a linear regression t-statistic and MacKinnon-style critical-value approximation instead of relying on `statsmodels`.
+- ADF and Engle-Granger tests use `statsmodels`.
 - The Kalman filter uses a random-walk state model for the hedge ratio.
 - The HMM uses diagonal Gaussian emissions and EM training on formation-window volatility features.
+- Walk-forward plans can rebalance more frequently than the trading window via `step_months`.
+- The execution model supports time-based exits through `max_holding_days`.
+
+## Limitations
+
+- `public_long` uses current S&P 500 membership, not full point-in-time constituent history.
+- The strongest recent-regime results can still rest on a small number of windows and trades.
+- The regime filter is implemented and testable, but may not add value on every dataset.
+- The paper-trading layer is a research harness, not a broker-integrated live system.
 
 The synthetic demo is not meant to claim live performance. It exists to verify the full research workflow end-to-end and provide a clean starting point for real Polygon data.

@@ -16,6 +16,9 @@ class CandidateResult:
     z_exit: float
     z_stop: float
     max_active_pairs: int
+    step_months: int
+    max_holding_days: int
+    pair_weighting: str
     regime_filter_enabled: bool
     train_sharpe: float
     validation_sharpe: float
@@ -30,12 +33,56 @@ class CandidateResult:
 
 def default_candidate_grid() -> list[dict[str, float | int | bool]]:
     return [
-        {"z_entry": 2.0, "z_exit": 0.5, "z_stop": 3.0, "max_active_pairs": 8, "regime_filter_enabled": True},
-        {"z_entry": 2.0, "z_exit": 0.5, "z_stop": 3.0, "max_active_pairs": 8, "regime_filter_enabled": False},
-        {"z_entry": 2.25, "z_exit": 0.5, "z_stop": 3.5, "max_active_pairs": 6, "regime_filter_enabled": False},
-        {"z_entry": 2.25, "z_exit": 0.5, "z_stop": 3.5, "max_active_pairs": 6, "regime_filter_enabled": True},
-        {"z_entry": 2.5, "z_exit": 0.5, "z_stop": 4.0, "max_active_pairs": 4, "regime_filter_enabled": True},
-        {"z_entry": 2.0, "z_exit": 0.25, "z_stop": 3.5, "max_active_pairs": 6, "regime_filter_enabled": True},
+        {
+            "z_entry": 2.0,
+            "z_exit": 0.5,
+            "z_stop": 3.0,
+            "max_active_pairs": 8,
+            "step_months": 1,
+            "max_holding_days": 0,
+            "pair_weighting": "equal",
+            "regime_filter_enabled": False,
+        },
+        {
+            "z_entry": 2.25,
+            "z_exit": 0.5,
+            "z_stop": 3.5,
+            "max_active_pairs": 6,
+            "step_months": 1,
+            "max_holding_days": 7,
+            "pair_weighting": "quality",
+            "regime_filter_enabled": False,
+        },
+        {
+            "z_entry": 2.5,
+            "z_exit": 0.5,
+            "z_stop": 4.0,
+            "max_active_pairs": 4,
+            "step_months": 1,
+            "max_holding_days": 7,
+            "pair_weighting": "quality",
+            "regime_filter_enabled": False,
+        },
+        {
+            "z_entry": 2.75,
+            "z_exit": 0.5,
+            "z_stop": 4.0,
+            "max_active_pairs": 4,
+            "step_months": 1,
+            "max_holding_days": 7,
+            "pair_weighting": "quality",
+            "regime_filter_enabled": False,
+        },
+        {
+            "z_entry": 2.5,
+            "z_exit": 0.5,
+            "z_stop": 4.0,
+            "max_active_pairs": 4,
+            "step_months": 1,
+            "max_holding_days": 7,
+            "pair_weighting": "quality",
+            "regime_filter_enabled": True,
+        },
     ]
 
 
@@ -74,6 +121,9 @@ def optimize_config(config_path: str) -> tuple[dict[str, object], pd.DataFrame]:
                 z_exit=float(candidate["z_exit"]),
                 z_stop=float(candidate["z_stop"]),
                 max_active_pairs=int(candidate["max_active_pairs"]),
+                step_months=int(candidate["step_months"]),
+                max_holding_days=int(candidate["max_holding_days"]),
+                pair_weighting=str(candidate["pair_weighting"]),
                 regime_filter_enabled=bool(candidate["regime_filter_enabled"]),
                 train_sharpe=float(metrics["train_sharpe"]),
                 validation_sharpe=float(metrics["validation_sharpe"]),
@@ -95,11 +145,14 @@ def optimize_config(config_path: str) -> tuple[dict[str, object], pd.DataFrame]:
         {
             "z_entry": float(best["z_entry"]),
             "z_exit": float(best["z_exit"]),
-            "z_stop": float(best["z_stop"]),
-            "max_active_pairs": int(best["max_active_pairs"]),
-            "regime_filter_enabled": bool(best["regime_filter_enabled"]),
-        }
-    )
+                "z_stop": float(best["z_stop"]),
+                "max_active_pairs": int(best["max_active_pairs"]),
+                "step_months": int(best["step_months"]),
+                "max_holding_days": int(best["max_holding_days"]),
+                "pair_weighting": str(best["pair_weighting"]),
+                "regime_filter_enabled": bool(best["regime_filter_enabled"]),
+            }
+        )
     return {
         "config_path": config_path,
         "locked_backtest": locked_backtest,

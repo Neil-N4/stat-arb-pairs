@@ -32,6 +32,8 @@
     "kalman_r": 0.01,
     "max_active_pairs": 4,
     "max_active_sectors": 0,
+    "pair_weighting": "quality",
+    "max_sector_exposure": 0.5,
     "regime_filter_enabled": false,
     "rank_pairs_by_training_performance": false,
     "min_training_trades": 1,

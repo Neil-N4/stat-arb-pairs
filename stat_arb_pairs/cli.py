@@ -22,6 +22,8 @@ from .data import (
 from .screening import screen_pairs
 from .synthetic import generate_demo_dataset
 from .optimize import write_optimization_outputs
+from .paper import write_paper_artifacts
+from .reporting import generate_robustness_report
 
 
 def _load_inputs(config_path: str) -> tuple[pd.DataFrame, dict[str, str], pd.Series, pd.Series]:
@@ -141,6 +143,7 @@ def cmd_backtest(args: argparse.Namespace) -> None:
     artifacts.daily_returns.to_csv(out_dir / "daily_returns.csv", header=True)
     artifacts.trades.to_csv(out_dir / "trades.csv", index=False)
     artifacts.screening_table.to_csv(out_dir / "screening_windows.csv", index=False)
+    artifacts.window_summaries.to_csv(out_dir / "window_summaries.csv", index=False)
     summary = {**artifacts.summary, **artifacts.drift_summary, **artifacts.diagnostics}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
@@ -309,6 +312,18 @@ def cmd_optimize(args: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=2))
 
 
+def cmd_robustness_report(args: argparse.Namespace) -> None:
+    out_dir = resolve_cli_output_path(args.output_dir)
+    summary = generate_robustness_report(args.config, out_dir)
+    print(json.dumps(summary, indent=2))
+
+
+def cmd_paper_signals(args: argparse.Namespace) -> None:
+    out_dir = resolve_cli_output_path(args.output_dir)
+    payload = write_paper_artifacts(args.config, out_dir, as_of=args.as_of)
+    print(json.dumps(payload, indent=2))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Statistical arbitrage pairs trading engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -348,6 +363,17 @@ def build_parser() -> argparse.ArgumentParser:
     optimize.add_argument("--config", default="configs/public_long.json")
     optimize.add_argument("--output-dir", default="outputs/optimization")
     optimize.set_defaults(func=cmd_optimize)
+
+    robustness = subparsers.add_parser("robustness-report")
+    robustness.add_argument("--config", default="configs/public_long.json")
+    robustness.add_argument("--output-dir", default="outputs/robustness")
+    robustness.set_defaults(func=cmd_robustness_report)
+
+    paper = subparsers.add_parser("paper-signals")
+    paper.add_argument("--config", default="configs/public_recent_high_sharpe.json")
+    paper.add_argument("--output-dir", default="outputs/paper")
+    paper.add_argument("--as-of", default=None)
+    paper.set_defaults(func=cmd_paper_signals)
     return parser
 
 

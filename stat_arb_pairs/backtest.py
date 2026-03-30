@@ -20,6 +20,7 @@ class BacktestArtifacts:
     trades: pd.DataFrame
     summary: dict[str, float]
     screening_table: pd.DataFrame
+    window_summaries: pd.DataFrame
     drift_summary: dict[str, float]
     diagnostics: dict[str, float]
 
@@ -106,6 +107,29 @@ def _select_top_sectors(candidates: list[PairCandidate], max_active_sectors: int
     )
     keep = {sector for sector, _ in ranked_sectors[:max_active_sectors]}
     return [item for item in candidates if item.sector in keep]
+
+
+def _pair_weights(
+    pairs: list[PairCandidate],
+    weighting: str,
+) -> dict[str, float]:
+    if not pairs:
+        return {}
+    keys = [f"{item.left}/{item.right}" for item in pairs]
+    if weighting == "equal":
+        weight = 1.0 / len(pairs)
+        return {key: weight for key in keys}
+
+    raw = []
+    for item in pairs:
+        quality = max(float(item.score), 0.0)
+        stability = 1.0 / max(float(item.residual_std), 1e-6)
+        raw.append(max(quality * stability, 1e-6))
+    total = float(np.sum(raw))
+    if total <= 1e-12:
+        weight = 1.0 / len(pairs)
+        return {key: weight for key in keys}
+    return {key: value / total for key, value in zip(keys, raw, strict=False)}
 
 
 def _formation_pair_score(
@@ -398,10 +422,12 @@ def evaluate_window_plans(
     daily_returns = pd.Series(0.0, index=prices.index, name="strategy_returns")
     trades: list[dict[str, object]] = []
     screened_rows: list[dict[str, object]] = []
+    window_rows: list[dict[str, object]] = []
     kalman_errors: list[float] = []
     ols_errors: list[float] = []
     diagnostics = dict(diagnostics or {})
     diagnostics["entry_signals"] = 0.0
+    pair_weighting = str(backtest_cfg.get("pair_weighting", "equal"))
 
     for plan in plans:
         formation_start = plan.formation_start
@@ -441,7 +467,9 @@ def evaluate_window_plans(
                     trading_prices.index, fill_value=False
                 )
 
-        active_count = max(len(winners), 1)
+        weight_map = _pair_weights(winners, pair_weighting)
+        window_pair_returns = pd.Series(0.0, index=trading_prices.index)
+        window_trade_count_before = len(trades)
         for pair in winners:
             train_y = np.log(formation_prices[pair.left].to_numpy(dtype=float))
             train_x = np.log(formation_prices[pair.right].to_numpy(dtype=float))
@@ -565,11 +593,30 @@ def evaluate_window_plans(
                         entry_spread = 0.0
                         entry_date = None
                         running_trade_pnl = 0.0
+            pair_key = f"{pair.left}/{pair.right}"
+            weight = float(weight_map.get(pair_key, 0.0))
+            window_pair_returns.loc[pair_returns.index] += pair_returns * weight
 
-            daily_returns.loc[pair_returns.index] += pair_returns / active_count
+        daily_returns.loc[window_pair_returns.index] += window_pair_returns
+        window_summary = {
+            "window_start": trading_start.strftime("%Y-%m-%d"),
+            "window_end": trading_end.strftime("%Y-%m-%d"),
+            "pairs_selected": float(len(winners)),
+            "pair_weighting": pair_weighting,
+            "window_return": float((1.0 + window_pair_returns).prod() - 1.0),
+            "window_sharpe": annualized_sharpe(window_pair_returns),
+            "window_max_drawdown": summarize_results(
+                window_pair_returns,
+                benchmark_returns.loc[window_pair_returns.index],
+                pd.DataFrame(trades[window_trade_count_before:]),
+            )["max_drawdown"],
+            "window_trades": float(len(trades) - window_trade_count_before),
+        }
+        window_rows.append(window_summary)
 
     trades_df = pd.DataFrame(trades)
     screening_table = pd.DataFrame(screened_rows)
+    window_summaries = pd.DataFrame(window_rows)
     summary = summarize_results(daily_returns, benchmark_returns, trades_df)
     drift_summary = {
         "kalman_beta_error_variance": float(np.nanmean(kalman_errors)) if kalman_errors else float("nan"),
@@ -594,6 +641,7 @@ def evaluate_window_plans(
         trades=trades_df,
         summary=summary,
         screening_table=screening_table,
+        window_summaries=window_summaries,
         drift_summary=drift_summary,
         diagnostics=diagnostics,
     )
